@@ -102,7 +102,7 @@ app.config["MAX_CONTENT_LENGTH"] = 160 * 1024 * 1024
 # (see 01_extract_spheroid_metrics.py --help)
 # ----------------------------------------------------------------------
 PIXEL_SIZE_CHOICES = [
-    ("1.62", "1.62 µm/px — Olympus IX71, 10x (this dataset's imaging setup)"),
+    ("1.62", "1.62 µm/px — Olympus IX71, 4× objective (this dataset's imaging setup)"),
     ("custom", "Other (enter manually)"),
 ]
 MIN_OBJECT_SIZE_CHOICES = ["50", "100", "200", "400", "800"]
