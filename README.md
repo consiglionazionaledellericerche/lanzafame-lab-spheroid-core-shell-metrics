@@ -43,9 +43,26 @@ mask shown in the QC image.
 ## Scope
 
 Designed for two-channel widefield fluorescence images (not confocal
-z-stacks). One spheroid per submission: a melanoma-channel image (GFP) and a fibroblast-channel
+z-stacks). One spheroid per image pair: a melanoma-channel image (GFP) and a fibroblast-channel
 image (PKH26; legacy TRITC/CY5 filename tokens accepted), already isolated in the frame, same field of view, same
-pixel dimensions. Pixel size and segmentation parameters (minimum object
+pixel dimensions.
+
+Two input modes:
+
+- **One spheroid**: upload the GFP and the PKH26 image in two separate
+  fields; file names do not matter.
+- **Several spheroids**: select up to 20 pairs (40 TIFFs, 160 MB in total) at
+  once. Images are paired by file name with the same rules as the pipeline
+  (`pipeline_core.parse_filename`): the two names must be identical apart
+  from the channel token `GFP` / `PKH26` (`TRITC`, `CY5` also accepted),
+  with `_`, `-` or spaces as separators and case ignored, e.g.
+  `d1_c3pv_gfp_001.tif` + `d1_c3pv_PKH26_001.tif` → spheroid `D1_C3PV_001`.
+  Files that cannot be paired are listed and skipped; a pair that fails
+  segmentation does not stop the others. Results: a summary table, one QC
+  overlay, radial profile and metrics table per spheroid, and two CSV
+  files with all spheroids (same columns as in single mode).
+
+The page explains the naming rule in a `?` tooltip next to the file field. Pixel size and segmentation parameters (minimum object
 size, core/shell radius cutoff, number of radial bins, and an optional
 manual segmentation threshold) are set by the user and must be verified via
 the QC overlay before trusting the output. This tool does not automatically
@@ -53,6 +70,17 @@ validate segmentation quality on images acquired under conditions different
 from the original dataset (different microscope, exposure, or contrast) —
 that kind of automatic quality control is left for a possible future,
 more general version of this tool.
+
+## Example data
+
+`static/examples/` holds three spheroids (six TIFFs, unmodified, MD5
+identical to the deposited files) from the dataset in the BioImage Archive
+(S-BIAD4346, CC BY 4.0): `d1_c3pv_*_001` (experiment 1, day 1; the pair used
+for the validation below), `d7_c5bo_*_001` (experiment 1, day 7) and
+`D4_Fb1609_*_001` (experiment 3, day 4). The page lists them for download,
+one by one or as a ZIP (`/examples.zip`), and an "Analyse the example data"
+button runs the several-spheroids mode on them with the parameters chosen
+in the form.
 
 ## Run locally
 
@@ -71,6 +99,10 @@ Optional environment variables (Render → Environment):
 - `INSTITUTE_URL`: institutional (CNR-IGM) page, linked in the footer;
   `INSTITUTE_NAME` overrides the link text.
 - `CODE_URL`: GitHub/Zenodo link of the code, listed in the footer.
+- `DATASET_URL`: public page of the deposited dataset (e.g.
+  `https://doi.org/10.6019/S-BIAD4346`), linked from the example-data box.
+  Leave it unset while the study is private: the box then names the
+  accession without a link.
 
 Optional logos: `static/logo.png` (lab, top of the page) and
 `static/institute_logo.png` (footer); `.svg`/`.jpg` also accepted.
