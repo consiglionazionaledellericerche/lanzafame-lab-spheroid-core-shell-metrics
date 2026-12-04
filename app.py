@@ -30,6 +30,7 @@ Run locally:
 """
 
 import base64
+import gc
 import html as html_mod
 import io
 import os
@@ -172,7 +173,7 @@ PAGE = """
 </head>
 <body>
 <header>__LOGO__<h1>Spheroid Core-Shell Metrics</h1></header>
-<p class="note">Companion tool for the Data Descriptor "__PAPER_TITLE__" (Veniali et al., <em>Scientific Data</em>). It uses the <em>exact same</em> segmentation and metrics functions as the deposited image-analysis pipeline — no new analysis logic is introduced here. For two-channel widefield fluorescence images, one spheroid per GFP + PKH26 image pair: analyse one pair, or several pairs at once.</p>
+<p class="note">Measure size, shape and core-shell organisation of co-culture spheroids from two-channel widefield fluorescence images. Upload the GFP (melanoma) and PKH26 (fibroblast) images of one spheroid, or of many spheroids at once: the tool outlines each spheroid, shows a QC image to check the outline, and gives morphometric, core-shell and radial-profile metrics, downloadable as CSV. Same functions as the image-analysis pipeline of the Data Descriptor "__PAPER_TITLE__" (Veniali et al., <em>Scientific Data</em>).</p>
 <p class="warn"><strong>Check the result before trusting it:</strong> inspect the segmentation mask in the QC image below. If it does not correctly outline the spheroid, adjust the parameters and re-run. This tool does not automatically validate segmentation quality on images acquired under conditions different from the original dataset.</p>
 
 __EXAMPLES_HTML__
@@ -275,14 +276,22 @@ def make_qc_overlay(g_norm, r_norm, mask, core_mask, dpi=110):
     """QC image: RGB composite (G=melanoma, R=fibroblast) with spheroid-mask
     contour and core/shell boundary contour overlaid, for the user to verify
     segmentation quality before trusting the numeric output."""
-    rgb = np.zeros((*g_norm.shape, 3), dtype=np.float32)
-    rgb[..., 1] = g_norm  # green channel = GFP/melanoma
-    rgb[..., 0] = r_norm  # red channel = fibroblast
+    # 8-bit RGB: the picture is the same, but matplotlib needs far less memory
+    # than with a float image (the free hosting tier has 512 MB of RAM)
+    rgb = np.zeros((*g_norm.shape, 3), dtype=np.uint8)
+    rgb[..., 1] = np.round(np.clip(g_norm, 0, 1) * 255)  # green channel = GFP/melanoma
+    rgb[..., 0] = np.round(np.clip(r_norm, 0, 1) * 255)  # red channel = fibroblast
+
+    # The QC picture is ~600 px wide: drawing it from every second pixel (for
+    # images over 800 px) looks the same and halves matplotlib's memory peak.
+    # Only the picture is subsampled; the metrics use the full-resolution mask.
+    step = max(1, int(np.ceil(max(mask.shape) / 800)))
+    rgb, mask, core_mask = rgb[::step, ::step], mask[::step, ::step], core_mask[::step, ::step]
 
     fig, ax = plt.subplots(figsize=(5.5, 5.5))
-    ax.imshow(np.clip(rgb, 0, 1))
-    ax.contour(mask.astype(float), levels=[0.5], colors="cyan", linewidths=1.5)
-    ax.contour(core_mask.astype(float), levels=[0.5], colors="yellow", linewidths=1.2, linestyles="dashed")
+    ax.imshow(rgb)
+    ax.contour(mask.astype(np.float32), levels=[0.5], colors="cyan", linewidths=1.5)
+    ax.contour(core_mask.astype(np.float32), levels=[0.5], colors="yellow", linewidths=1.2, linestyles="dashed")
     ax.set_title("QC: spheroid outline (cyan) and core/shell boundary (dashed yellow)", fontsize=9)
     ax.axis("off")
     return fig_to_base64(fig, dpi)
@@ -542,6 +551,8 @@ def batch_result_html(named_paths, p, title="Results"):
                         f'{html_mod.escape(pr["fib_name"])}</td><td colspan="5" class="bad">not analysed: '
                         f'{html_mod.escape(str(e))}</td></tr>')
             continue
+        finally:
+            gc.collect()  # free each pair's images before the next one
         all_metrics.append(metrics)
         all_profiles.extend(profiles)
         anchor = "sph-" + html_mod.escape(pr["file_base"])

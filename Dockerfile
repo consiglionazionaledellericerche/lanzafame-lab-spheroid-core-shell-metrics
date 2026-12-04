@@ -27,4 +27,4 @@ EXPOSE 7860
 # Shell form so $PORT is honoured on platforms that inject their own
 # (Render, Railway, Fly.io); defaults to 7860, which is what Hugging Face
 # Spaces' Docker SDK expects.
-CMD gunicorn -b 0.0.0.0:$PORT -w 2 --timeout 300 app:app
+CMD gunicorn -b 0.0.0.0:$PORT -w 1 --timeout 300 app:app
